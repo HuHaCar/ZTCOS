@@ -1,0 +1,32 @@
+# ZTCOS dev dependencies. Separate compose project so OrderCenter's stack is untouched.
+# Host port 3307 is used because OrderCenter's MySQL already owns 3306.
+name: ztcos
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: ztcos-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root123}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-ztcos}
+      MYSQL_USER: ${MYSQL_USER:-ztcos}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-ztcos123}
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    ports:
+      - "${MYSQL_PORT:-3307}:3306"
+    volumes:
+      - ztcos_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$$MYSQL_USER -p$$MYSQL_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
+
+volumes:
+  ztcos_mysql_data:
+    name: ztcos-mysql-data

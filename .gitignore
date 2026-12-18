@@ -1,0 +1,18 @@
+# Backend
+.env
+backend/target/
+backend/.mvn/wrapper/*.jar
+
+# Mobile
+mobile/node_modules/
+mobile/.expo/
+mobile/.export-check/
+mobile/android/
+mobile/ios/
+mobile/*.log
+
+# Local
+*.log
+.DS_Store
+.idea/
+.vscode/

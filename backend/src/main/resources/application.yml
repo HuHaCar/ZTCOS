@@ -1,0 +1,37 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: ztcos-backend
+  # MySQL 8 provided by docker-compose.yml (ztcos-mysql, host port 3307).
+  # Override DB_URL / DB_USERNAME / DB_PASSWORD in production.
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3307/ztcos?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&characterEncoding=utf8}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    username: ${DB_USERNAME:ztcos}
+    password: ${DB_PASSWORD:ztcos123}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  jackson:
+    default-property-inclusion: non_null
+
+app:
+  auth:
+    # Access token: 30 minutes; refresh token: 2 days
+    access-token-ttl-minutes: 30
+    refresh-token-ttl-days: 2
+    # Reject encrypted login payloads older than this window (replay protection)
+    encrypted-payload-tolerance-seconds: 300
+  jwt:
+    # Override JWT_SECRET in every non-dev environment (>= 32 bytes)
+    secret: ${JWT_SECRET:ztcos-dev-only-secret-change-me-0123456789abcdef}
+  seed:
+    admin-username: admin
+    admin-password: ${SEED_ADMIN_PASSWORD:Ztcos@123}
+    admin-display-name: 管理员
