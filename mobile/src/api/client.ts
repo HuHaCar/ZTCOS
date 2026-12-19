@@ -1,4 +1,4 @@
-import * as SecureStore from 'expo-secure-store';
+import { deleteSecureItem, getSecureItem, setSecureItem } from '../auth/storage';
 import { API_BASE_URL } from './config';
 
 export type UserDto = {
@@ -33,7 +33,7 @@ export class ApiError extends Error {
 
 const REFRESH_TOKEN_KEY = 'ztcos.auth.refreshToken';
 
-// Access token lives only in memory; the long-lived refresh token is kept in Keystore/Keychain.
+// Access token lives only in memory; the long-lived refresh token is kept in Keystore/Keychain (or localStorage on web).
 let accessToken: string | null = null;
 let refreshToken: string | null = null;
 let sessionListener: ((session: TokenResponse | null) => void) | null = null;
@@ -47,9 +47,9 @@ async function persistSession(session: TokenResponse | null) {
   accessToken = session?.accessToken ?? null;
   refreshToken = session?.refreshToken ?? null;
   if (session) {
-    await SecureStore.setItemAsync(REFRESH_TOKEN_KEY, session.refreshToken);
+    await setSecureItem(REFRESH_TOKEN_KEY, session.refreshToken);
   } else {
-    await SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY).catch(() => undefined);
+    await deleteSecureItem(REFRESH_TOKEN_KEY).catch(() => undefined);
   }
   sessionListener?.(session);
 }
@@ -92,7 +92,7 @@ export async function applySession(session: TokenResponse): Promise<void> {
 
 /** Loads the stored refresh token and exchanges it for a fresh session on app start. */
 export async function restoreSession(): Promise<TokenResponse | null> {
-  const stored = await SecureStore.getItemAsync(REFRESH_TOKEN_KEY).catch(() => null);
+  const stored = await getSecureItem(REFRESH_TOKEN_KEY).catch(() => null);
   if (!stored) {
     return null;
   }

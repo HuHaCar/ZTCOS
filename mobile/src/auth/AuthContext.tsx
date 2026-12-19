@@ -23,6 +23,7 @@ type AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+// Real backend auth: RSA-encrypted password + dual token (30 min access / 2 days refresh).
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>('restoring');
   const [user, setUser] = useState<UserDto | null>(null);
@@ -78,10 +79,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await clearSession();
   }, []);
 
-  const value = useMemo(
-    () => ({ status, user, login, logout }),
-    [status, user, login, logout],
-  );
+  const value = useMemo(() => ({ status, user, login, logout }), [status, user, login, logout]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

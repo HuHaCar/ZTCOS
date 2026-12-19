@@ -1,5 +1,5 @@
 import { StatusBar } from 'expo-status-bar';
-import * as SecureStore from 'expo-secure-store';
+import { deleteSecureItem, getSecureItem, setSecureItem } from '../auth/storage';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -16,7 +16,6 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ApiError } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { EyeOutlineIcon, LockOutlineIcon, UserOutlineIcon } from '../components/icons';
 import { colors } from '../theme';
@@ -44,13 +43,13 @@ export default function LoginScreen() {
     let active = true;
     (async () => {
       try {
-        const savedRemember = await SecureStore.getItemAsync(KEY_REMEMBER);
+        const savedRemember = await getSecureItem(KEY_REMEMBER);
         if (!active || savedRemember !== '1') {
           return;
         }
         const [savedUser, savedPassword] = await Promise.all([
-          SecureStore.getItemAsync(KEY_USERNAME),
-          SecureStore.getItemAsync(KEY_PASSWORD),
+          getSecureItem(KEY_USERNAME),
+          getSecureItem(KEY_PASSWORD),
         ]);
         if (active) {
           setUsername(savedUser ?? '');
@@ -70,15 +69,15 @@ export default function LoginScreen() {
     try {
       if (shouldRemember) {
         await Promise.all([
-          SecureStore.setItemAsync(KEY_REMEMBER, '1'),
-          SecureStore.setItemAsync(KEY_USERNAME, user),
-          SecureStore.setItemAsync(KEY_PASSWORD, pass),
+          setSecureItem(KEY_REMEMBER, '1'),
+          setSecureItem(KEY_USERNAME, user),
+          setSecureItem(KEY_PASSWORD, pass),
         ]);
       } else {
         await Promise.all([
-          SecureStore.deleteItemAsync(KEY_REMEMBER),
-          SecureStore.deleteItemAsync(KEY_USERNAME),
-          SecureStore.deleteItemAsync(KEY_PASSWORD),
+          deleteSecureItem(KEY_REMEMBER),
+          deleteSecureItem(KEY_USERNAME),
+          deleteSecureItem(KEY_PASSWORD),
         ]);
       }
     } catch {
@@ -109,7 +108,7 @@ export default function LoginScreen() {
       await login(trimmedUser, password);
       await persistRemembered(remember, trimmedUser, password);
     } catch (err) {
-      if (err instanceof ApiError) {
+      if (err instanceof Error) {
         setError(err.message);
       } else {
         setError('登录失败，请稍后重试');
