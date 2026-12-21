@@ -16,3 +16,6 @@ mobile/*.log
 .DS_Store
 .idea/
 .vscode/
+
+# 生产环境变量文件
+.env.prod

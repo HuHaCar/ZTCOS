@@ -66,3 +66,44 @@ npx expo start --web
 - 新增了 WebView / 相机 / 相册 / 通知 / 截屏原生模块，**安卓端需要重新执行 `npx expo prebuild --platform android`（或 `npx expo run:android`）生成/编译新原生包**；已装旧 APK 无法使用新功能。
 - 真机调试：`set EXPO_PUBLIC_API_BASE_URL=http://电脑局域网IP:8080` 后再 `npx expo start`。
 - 上传目录：后端默认 `../uploads`（在 `backend` 目录启动即 `F:\codes\ZTCOS\uploads`），可用环境变量 `UPLOAD_DIR` 覆盖；生产与 OrderCenter 同理使用持久化 uploads 目录。
+
+## 生产部署（Docker + IP 访问，暂无域名/HTTPS）
+
+> 说明：当前方案使用 `http://106.53.67.252` 直连后端（明文 HTTP），适合内部测试/自用安装；正式对外建议后续配域名 + HTTPS。
+
+### 1. 上传源码
+
+后端镜像为多阶段构建（Docker 内用 Maven 编译，`docker-settings.xml` 走阿里云镜像），不需要本地先打包 jar。把项目目录上传到服务器即可（例如 `scp` 或 git 拉取），至少包含 `backend/`（含 `Dockerfile`、`docker-settings.xml`、`pom.xml`、`src`）、`docker-compose.prod.yml`、`.env.prod.example`。
+
+### 2. 服务器部署（Linux，已安装 Docker 和 docker compose 插件）
+
+```bash
+cd /opt/ztcos
+cp .env.prod.example .env.prod
+vi .env.prod          # 修改数据库密码、JWT_SECRET 等
+mkdir -p /data/ztcos/uploads
+chown -R 1001:1001 /data/ztcos/uploads
+docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --build
+docker compose --env-file .env.prod -f docker-compose.prod.yml logs -f backend
+```
+
+- 云服务器安全组/防火墙放行 **80** 端口（若云厂商限制 IP 访问 80，可把 `.env.prod` 的 `BACKEND_PORT` 改为 `8080`，并放行 8080；同时把前端 `.env.production` 地址改为 `http://106.53.67.252:8080` 后重新打包）。
+- 验证后端：浏览器或 `curl http://106.53.67.252/api/auth/public-key` 能返回 JSON。
+- MySQL 数据卷 `ztcos-prod-mysql-data`，上传文件在宿主机 `/data/ztcos/uploads`；定期备份两者。
+- 首次启动 Flyway 自动建表并写入种子数据（账号仍为 `admin/admin123`、`test/10086Cc`、`zt22957/10086Cc`，公网 IP 建议尽快改强密码）。
+
+### 3. 打包安卓 Release 安装包
+
+`mobile/.env.production` 已写入 `EXPO_PUBLIC_API_BASE_URL=http://106.53.67.252`；Release 包默认接口地址也是 `http://106.53.67.252`；本地 `withNdkVersion` 插件已为主 Manifest 打开 `usesCleartextTraffic`，Release 包可以直接访问 HTTP 接口。
+
+```bat
+cd /d F:\codes\ZTCOS\mobile
+npx expo run:android --variant release --device
+:: 或者只生成 APK：
+cd android
+gradlew.bat assembleRelease
+```
+
+- APK 位置：`mobile\android\app\build\outputs\apk\release\app-release.apk`，发到手机安装（允许未知来源）。
+- 若后端改用 8080 端口，修改 `mobile/.env.production` 后重新打包。
+- 真机首次启动需允许定位、相机、相册、通知等权限；手机可直接用 4G/5G 或 Wi-Fi 访问该公网 IP。
