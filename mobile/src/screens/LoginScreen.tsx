@@ -1,5 +1,5 @@
 import { StatusBar } from 'expo-status-bar';
-import * as SecureStore from 'expo-secure-store';
+import { deleteSecureItem, getSecureItem, setSecureItem } from '../auth/storage';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -16,12 +16,11 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ApiError } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { EyeOutlineIcon, LockOutlineIcon, UserOutlineIcon } from '../components/icons';
 import { colors } from '../theme';
 
-// SecureStore keys for the optional "记住密码" (Keystore/Keychain encrypted).
+// “记住密码”功能使用的存储键（由 Keystore/Keychain 加密保存）。
 const KEY_REMEMBER = 'ztcos.login.remember';
 const KEY_USERNAME = 'ztcos.login.username';
 const KEY_PASSWORD = 'ztcos.login.password';
@@ -39,18 +38,18 @@ export default function LoginScreen() {
   const [error, setError] = useState<string | null>(null);
   const passwordRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
-  // Restore remembered credentials on first mount.
+  // 首次挂载时回填已记住的工号和密码。
   useEffect(() => {
     let active = true;
     (async () => {
       try {
-        const savedRemember = await SecureStore.getItemAsync(KEY_REMEMBER);
+        const savedRemember = await getSecureItem(KEY_REMEMBER);
         if (!active || savedRemember !== '1') {
           return;
         }
         const [savedUser, savedPassword] = await Promise.all([
-          SecureStore.getItemAsync(KEY_USERNAME),
-          SecureStore.getItemAsync(KEY_PASSWORD),
+          getSecureItem(KEY_USERNAME),
+          getSecureItem(KEY_PASSWORD),
         ]);
         if (active) {
           setUsername(savedUser ?? '');
@@ -58,7 +57,7 @@ export default function LoginScreen() {
           setRemember(true);
         }
       } catch {
-        // Ignore read failures; the user can simply type credentials again.
+        // 读取失败时忽略，用户重新输入即可。
       }
     })();
     return () => {
@@ -70,19 +69,19 @@ export default function LoginScreen() {
     try {
       if (shouldRemember) {
         await Promise.all([
-          SecureStore.setItemAsync(KEY_REMEMBER, '1'),
-          SecureStore.setItemAsync(KEY_USERNAME, user),
-          SecureStore.setItemAsync(KEY_PASSWORD, pass),
+          setSecureItem(KEY_REMEMBER, '1'),
+          setSecureItem(KEY_USERNAME, user),
+          setSecureItem(KEY_PASSWORD, pass),
         ]);
       } else {
         await Promise.all([
-          SecureStore.deleteItemAsync(KEY_REMEMBER),
-          SecureStore.deleteItemAsync(KEY_USERNAME),
-          SecureStore.deleteItemAsync(KEY_PASSWORD),
+          deleteSecureItem(KEY_REMEMBER),
+          deleteSecureItem(KEY_USERNAME),
+          deleteSecureItem(KEY_PASSWORD),
         ]);
       }
     } catch {
-      // Remembering credentials is best-effort only.
+      // 记住密码只是尽力而为，失败不影响登录。
     }
   };
 
@@ -109,7 +108,7 @@ export default function LoginScreen() {
       await login(trimmedUser, password);
       await persistRemembered(remember, trimmedUser, password);
     } catch (err) {
-      if (err instanceof ApiError) {
+      if (err instanceof Error) {
         setError(err.message);
       } else {
         setError('登录失败，请稍后重试');
@@ -332,7 +331,7 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
   },
   errorText: {
-    // Absolutely positioned in the fixed gap under the inputs so showing it never shifts the form.
+    // 绝对定位在输入框下方的固定空隙中，显示错误时不会挤动其他元素。
     position: 'absolute',
     left: 26,
     right: 26,

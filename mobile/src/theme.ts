@@ -1,4 +1,4 @@
-// Shared visual tokens for the ZTCOS app (matches the official blue-purple gradient style).
+// ZTCOS 公共视觉变量（与官方蓝紫渐变风格保持一致）。
 export const colors = {
   brandPurple: '#6C5CE7',
   brandBlue: '#4A7CF7',

@@ -14,7 +14,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.util.List;
 
-/** Reads the Bearer access token and populates the SecurityContext when it is valid. */
+/** 读取 Bearer Access Token，校验通过后写入 SecurityContext。 */
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private static final String BEARER_PREFIX = "Bearer ";

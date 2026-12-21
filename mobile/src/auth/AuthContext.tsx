@@ -23,12 +23,13 @@ type AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+// 真实后端鉴权：RSA 加密密码 + 双 Token（Access 30 分钟、Refresh 2 天）。
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>('restoring');
   const [user, setUser] = useState<UserDto | null>(null);
 
   useEffect(() => {
-    // Keep React state in sync when the api client clears the session on refresh failure.
+    // 当 API 客户端因刷新失败清空会话时，同步更新 React 登录状态。
     setSessionListener(session => {
       setUser(session?.user ?? null);
       setStatus(session ? 'signedIn' : 'signedOut');
@@ -57,7 +58,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const login = useCallback(async (username: string, password: string) => {
-    // Password never leaves the device in plaintext: RSA-OAEP encrypt with the server key.
+    // 密码不会以明文离开设备：先使用服务端公钥做 RSA-OAEP 加密。
     const encryptedPassword = await encryptPasswordForLogin(password);
     try {
       const session = await rawRequest<TokenResponse>('/api/auth/login', {
@@ -78,10 +79,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await clearSession();
   }, []);
 
-  const value = useMemo(
-    () => ({ status, user, login, logout }),
-    [status, user, login, logout],
-  );
+  const value = useMemo(() => ({ status, user, login, logout }), [status, user, login, logout]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

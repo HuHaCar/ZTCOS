@@ -21,9 +21,9 @@ import java.util.Base64;
 import java.util.UUID;
 
 /**
- * Holds the login RSA key pair. The client encrypts {password, ts} with RSA-OAEP-SHA256,
- * which limits password exposure even if a proxy/log layer sees the request body.
- * Note: TLS is still required; this is an extra application-layer safeguard.
+ * 持有登录用的 RSA 密钥对。客户端使用 RSA-OAEP-SHA256 加密 {password, ts}，
+ * 即使代理或日志层看到请求体也不会暴露明文密码。
+ * 注意：生产环境仍必须使用 HTTPS，这只是应用层的额外保护。
  */
 @Service
 public class RsaKeyService {
@@ -57,12 +57,12 @@ public class RsaKeyService {
         return new PublicKeyResponse(keyId, ALGORITHM, publicKeyPem);
     }
 
-    /** Decrypts and validates the login payload; returns the plaintext password. */
+    /** 解密并校验登录密文，返回明文密码。 */
     public String decryptPassword(String encryptedPasswordBase64) {
         try {
             byte[] cipherBytes = Base64.getDecoder().decode(encryptedPasswordBase64);
             Cipher cipher = Cipher.getInstance("RSA/ECB/OAEPPadding");
-            // Explicit SHA-256 for both OAEP digest and MGF1 to match node-forge on the client.
+            // OAEP 摘要和 MGF1 都显式使用 SHA-256，与客户端 node-forge 保持一致。
             OAEPParameterSpec spec = new OAEPParameterSpec(
                     "SHA-256", "MGF1", MGF1ParameterSpec.SHA256, PSource.PSpecified.DEFAULT);
             cipher.init(Cipher.DECRYPT_MODE, keyPair.getPrivate(), spec);
