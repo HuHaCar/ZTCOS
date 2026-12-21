@@ -28,7 +28,7 @@ public class AuthController {
         this.rsaKeyService = rsaKeyService;
     }
 
-    /** Public key used by the app to encrypt the password before sending it. */
+    /** App 登录前用该公钥加密密码。 */
     @GetMapping("/public-key")
     public PublicKeyResponse publicKey() {
         return rsaKeyService.publicKey();
@@ -50,7 +50,7 @@ public class AuthController {
         return Map.of("success", true);
     }
 
-    /** Requires a valid Bearer access token (enforced by SecurityConfig). */
+    /** 需要有效的 Bearer Access Token（由 SecurityConfig 校验）。 */
     @GetMapping("/me")
     public UserDto me(Authentication authentication) {
         Long userId = (Long) authentication.getPrincipal();

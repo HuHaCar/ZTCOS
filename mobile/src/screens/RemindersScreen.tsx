@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CheckCircleIcon, CircleOutlineIcon } from '../components/CosIcons';
-import { EmptyState, ScreenHeader, TagPill } from '../components/CosUI';
+import { EmptyState, ScreenHeader, TagPill, useToast } from '../components/CosUI';
 import { useAppData } from '../data/AppData';
 import { useNav } from '../navigation/NavContext';
 
@@ -10,7 +10,9 @@ type ReminderTab = '待处理' | '已完成';
 
 export default function RemindersScreen() {
   const { pop, push } = useNav();
+  const openNew = () => push({ name: 'newReminder' });
   const { reminders, toggleReminder } = useAppData();
+  const { show } = useToast();
   const [tab, setTab] = useState<ReminderTab>('待处理');
 
   const pendingCount = reminders.filter(r => !r.done).length;
@@ -23,7 +25,15 @@ export default function RemindersScreen() {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <ScreenHeader title="跟进提醒" onBack={pop} />
+      <ScreenHeader
+        title="跟进提醒"
+        onBack={pop}
+        right={
+          <TouchableOpacity hitSlop={8} onPress={openNew}>
+            <Text style={{ color: '#2E7BF6', fontSize: 14, fontWeight: '600' }}>新增</Text>
+          </TouchableOpacity>
+        }
+      />
       <View style={styles.tabsRow}>
         {(
           [
@@ -55,7 +65,13 @@ export default function RemindersScreen() {
               <TouchableOpacity
                 hitSlop={10}
                 style={styles.checkBtn}
-                onPress={() => toggleReminder(item.id)}>
+                onPress={async () => {
+                  try {
+                    await toggleReminder(item.id, !item.done);
+                  } catch (err) {
+                    show(err instanceof Error ? err.message : '操作失败，请稍后重试');
+                  }
+                }}>
                 {item.done ? (
                   <CheckCircleIcon size={23} color="#2DBE88" />
                 ) : (

@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 
-// Secure storage wrapper: Keystore/Keychain on native, localStorage on web preview.
+// 安全存储封装：原生端用 Keystore/Keychain，Web 预览用 localStorage。
 const isWeb = Platform.OS === 'web';
 
 export async function getSecureItem(key: string): Promise<string | null> {
@@ -20,7 +20,7 @@ export async function setSecureItem(key: string, value: string): Promise<void> {
     try {
       globalThis.localStorage?.setItem(key, value);
     } catch {
-      // Ignore storage quota/privacy mode errors in web preview.
+      // Web 预览中忽略存储配额或无痕模式导致的异常。
     }
     return;
   }
@@ -32,7 +32,7 @@ export async function deleteSecureItem(key: string): Promise<void> {
     try {
       globalThis.localStorage?.removeItem(key);
     } catch {
-      // Ignore storage errors in web preview.
+      // Web 预览中忽略存储异常。
     }
     return;
   }

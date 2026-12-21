@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ScreenHeader, TagPill } from '../components/CosUI';
+import { EmptyState, ScreenHeader, TagPill } from '../components/CosUI';
+import { apiRequest } from '../api/client';
 import { useAppData } from '../data/AppData';
-import { KnowledgeArticle } from '../data/mock';
+import { KnowledgeArticle } from '../data/types';
 import { useNav } from '../navigation/NavContext';
 
 export default function KnowledgeScreen() {
@@ -63,12 +64,24 @@ export default function KnowledgeScreen() {
         </ScrollView>
       </View>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        {list.length === 0 ? <EmptyState text="暂无文章" /> : null}
         {list.map(article => (
           <TouchableOpacity
             key={article.id}
             activeOpacity={0.8}
             style={styles.card}
-            onPress={() => setActive(article)}>
+            onPress={async () => {
+              setActive(article);
+              try {
+                const res = await apiRequest<{ views: number }>(
+                  `/api/knowledge/articles/${article.id}/view`,
+                  { method: 'POST' },
+                );
+                setActive({ ...article, views: res.views });
+              } catch {
+                // 忽略阅读量自增失败，文章已经打开不受影响。
+              }
+            }}>
             <View style={styles.cardTop}>
               <TagPill label={article.category} tone="blue" size="sm" />
               <Text style={styles.views}>{article.views} 阅读</Text>

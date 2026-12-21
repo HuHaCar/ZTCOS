@@ -8,8 +8,8 @@ type PublicKeyResponse = {
   publicKey: string;
 };
 
-// node-forge expects a synchronous secure random source; expo-crypto provides one backed by the OS.
-// The extra fields exist at runtime but are missing from the bundled type definitions.
+// node-forge 需要同步安全随机源，expo-crypto 提供由系统支持的安全随机数。
+// 这些字段在运行时存在，但类型定义中缺失，因此做类型断言。
 const forgeRuntime = forge as unknown as {
   options: { usePureJavaScript: boolean };
   random: { seedFileSync: (needed: number) => string };
@@ -25,8 +25,8 @@ forgeRuntime.random.seedFileSync = (needed: number) => {
 };
 
 /**
- * Fetches the server's RSA public key and encrypts {password, ts} with RSA-OAEP-SHA256.
- * Returns base64 ciphertext sent as `encryptedPassword` to POST /api/auth/login.
+ * 获取服务端 RSA 公钥，并用 RSA-OAEP-SHA256 加密 {password, ts}。
+ * 返回 Base64 密文，作为 `encryptedPassword` 提交到 POST /api/auth/login。
  */
 export async function encryptPasswordForLogin(password: string): Promise<string> {
   const { publicKey } = await rawRequest<PublicKeyResponse>('/api/auth/public-key');

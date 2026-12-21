@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PhoneIcon, SearchIcon } from '../components/CosIcons';
 import { EmptyState, useToast } from '../components/CosUI';
@@ -9,23 +9,18 @@ import { useNav } from '../navigation/NavContext';
 export default function ContactsTab() {
   const insets = useSafeAreaInsets();
   const { push } = useNav();
-  const { customers } = useAppData();
+  const { contacts: apiContacts } = useAppData();
   const { show } = useToast();
   const [query, setQuery] = useState('');
 
-  // Build the contact list from the current customer pool so new leads show up too.
+  // 头像底色在视图层按序号分配；联系人数据本身来自 GET /api/contacts。
   const contacts = useMemo(
     () =>
-      customers.map((c, idx) => ({
-        id: c.id,
-        customerId: c.id,
-        name: c.contactName,
-        title: c.contactTitle,
-        phone: c.phone,
-        customerName: c.name,
+      apiContacts.map((c, idx) => ({
+        ...c,
         color: ['#5B7CFA', '#2DBE88', '#F5A623', '#8A63F4', '#E85D75', '#19B6A4'][idx % 6],
       })),
-    [customers],
+    [apiContacts],
   );
 
   const filtered = useMemo(() => {
@@ -84,7 +79,10 @@ export default function ContactsTab() {
               <TouchableOpacity
                 hitSlop={8}
                 style={styles.phoneBtn}
-                onPress={() => show(`正在拨打 ${contact.phone}（演示）`)}>
+                onPress={() => {
+                  const phone = contact.phone;
+                  Linking.openURL('tel:' + phone).catch(() => show('当前设备不支持拨号：' + phone));
+                }}>
                 <PhoneIcon size={20} color="#2E7BF6" />
               </TouchableOpacity>
             </TouchableOpacity>

@@ -25,7 +25,7 @@ export const TONES: Record<Tone, { bg: string; text: string }> = {
   purple: { bg: '#EEE9FF', text: '#7A5CF0' },
 };
 
-// ---------- Toast ----------
+// ---------- 轻提示 Toast ----------
 
 type ToastContextValue = { show: (message: string) => void };
 const ToastContext = createContext<ToastContextValue | null>(null);
@@ -82,7 +82,7 @@ export function useToast(): ToastContextValue {
   return ctx;
 }
 
-// ---------- Badges ----------
+// ---------- 标签与徽标 ----------
 
 export function TagPill({
   label,
@@ -108,7 +108,7 @@ export function TagPill({
   );
 }
 
-/** Angle-cut status ribbon used for 已结束/未开始/谈判/搁置/下降. */
+/** 带切角的状态丝带徽标，用于 已结束/未开始/谈判/搁置/下降。 */
 export function RibbonBadge({ label, tone = 'blue' }: { label: string; tone?: Tone }) {
   const palette = tone === 'blue' ? { bg: '#3488F6', text: '#FFFFFF' } : { bg: '#20C2AC', text: '#FFFFFF' };
   if (tone === 'green') {
@@ -123,7 +123,7 @@ export function RibbonBadge({ label, tone = 'blue' }: { label: string; tone?: To
   );
 }
 
-// ---------- Layout helpers ----------
+// ---------- 布局辅助组件 ----------
 
 export function ScreenHeader({
   title,

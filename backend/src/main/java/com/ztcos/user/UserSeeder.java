@@ -7,7 +7,7 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
-/** Seeds a demo admin account on first start so the login flow works out of the box. */
+/** 首次启动时创建默认管理员账号，保证登录流程开箱可用。 */
 @Component
 public class UserSeeder implements CommandLineRunner {
 

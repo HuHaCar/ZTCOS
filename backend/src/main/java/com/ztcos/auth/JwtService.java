@@ -16,7 +16,7 @@ import java.util.Date;
 import java.util.Optional;
 import java.util.UUID;
 
-/** Issues and verifies short-lived HS256 access tokens. */
+/** 签发并校验短期 HS256 Access Token。 */
 @Service
 public class JwtService {
 
@@ -59,7 +59,7 @@ public class JwtService {
         }
     }
 
-    /** Returns the authenticated principal when the token is valid and not expired. */
+    /** 令牌有效且未过期时返回当前登录用户信息。 */
     public Optional<JwtPrincipal> verify(String token) {
         try {
             SignedJWT jwt = SignedJWT.parse(token);

@@ -3,19 +3,24 @@ import React, { createContext, useCallback, useContext, useMemo, useState } from
 export type Route =
   | { name: 'main' }
   | { name: 'plans' }
-  | { name: 'checkin' }
-  | { name: 'customerDetail'; customerId: string }
+  | { name: 'checkin'; customerId?: number | string }
+  | { name: 'customerDetail'; customerId: number | string }
+  | { name: 'customerEdit'; customerId: number | string }
   | { name: 'newLead' }
-  | { name: 'newPlan' }
-  | { name: 'newFollow'; customerId?: string }
+  | { name: 'newPlan'; planId?: number | string }
+  | { name: 'newFollow'; customerId?: number | string }
+  | { name: 'newReminder' }
   | { name: 'reminders' }
   | { name: 'knowledge' }
-  | { name: 'search' };
+  | { name: 'search'; initialQuery?: string }
+  | { name: 'scan'; mode: 'customer' | 'checkin' }
+  | { name: 'notifications' };
 
 type NavContextValue = {
   stack: Route[];
   current: Route;
   push: (route: Route) => void;
+  replace: (route: Route) => void;
   pop: () => void;
   resetTo: (route: Route) => void;
 };
@@ -29,6 +34,10 @@ export function NavProvider({ children }: { children: React.ReactNode }) {
     setStack(prev => [...prev, route]);
   }, []);
 
+  const replace = useCallback((route: Route) => {
+    setStack(prev => [...prev.slice(0, -1), route]);
+  }, []);
+
   const pop = useCallback(() => {
     setStack(prev => (prev.length > 1 ? prev.slice(0, -1) : prev));
   }, []);
@@ -38,8 +47,8 @@ export function NavProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ stack, current: stack[stack.length - 1], push, pop, resetTo }),
-    [stack, push, pop, resetTo],
+    () => ({ stack, current: stack[stack.length - 1], push, replace, pop, resetTo }),
+    [stack, push, replace, pop, resetTo],
   );
 
   return <NavContext.Provider value={value}>{children}</NavContext.Provider>;

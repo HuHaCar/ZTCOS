@@ -9,7 +9,7 @@ import jakarta.persistence.Table;
 
 import java.time.Instant;
 
-/** One-time refresh token; only the SHA-256 hash is persisted, never the raw token. */
+/** 一次性 Refresh Token，数据库只保存 SHA-256 哈希，不保存原始令牌。 */
 @Entity
 @Table(name = "refresh_token")
 public class RefreshToken {

@@ -19,7 +19,7 @@ export default function NewLeadScreen() {
   const [source, setSource] = useState<(typeof SOURCES)[number]>('主动开发');
   const [remark, setRemark] = useState('');
 
-  const save = () => {
+  const save = async () => {
     if (!name.trim()) {
       show('请输入客户名称');
       return;
@@ -32,16 +32,21 @@ export default function NewLeadScreen() {
       show('请输入手机号');
       return;
     }
-    addLead({
-      name: name.trim(),
-      contactName: contactName.trim(),
-      phone: phone.trim(),
-      industry: industry.trim(),
-      address: address.trim(),
-      remark: remark.trim(),
-    });
-    show('线索已添加');
-    pop();
+    try {
+      await addLead({
+        name: name.trim(),
+        contactName: contactName.trim(),
+        phone: phone.trim(),
+        industry: industry.trim(),
+        address: address.trim(),
+        remark: remark.trim(),
+        source,
+      });
+      show('线索已添加');
+      pop();
+    } catch (err) {
+      show(err instanceof Error ? err.message : '保存失败，请稍后重试');
+    }
   };
 
   return (

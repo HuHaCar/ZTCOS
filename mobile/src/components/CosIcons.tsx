@@ -96,7 +96,7 @@ export function ContactsTabIcon({ size = 26, color = '#9AA0A6' }: P) {
   );
 }
 
-// White glyphs used inside the colored "销售工具" tiles.
+// 彩色“销售工具”方格内使用的白色图标。
 export function LeadGlyph({ size = 26, color = '#FFFFFF' }: P) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">

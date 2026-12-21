@@ -1,11 +1,13 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
-import React, { useState } from 'react';
-import { Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { apiRequest } from '../api/client';
 import {
   BellGlyph,
   BookGlyph,
+  ChevronRightIcon,
   FollowGlyph,
   LeadGlyph,
   MenuLinesIcon,
@@ -13,31 +15,76 @@ import {
   PlanGlyph,
   ScanIcon,
   SearchIcon,
-  ChevronRightIcon,
 } from '../components/CosIcons';
-import { RibbonBadge } from '../components/CosUI';
-import { useAppData } from '../data/AppData';
-import { HOME_PLANS, WEEK_DAYS, WEEK_DATES } from '../data/mock';
+import { RibbonBadge, useToast } from '../components/CosUI';
+import { HomeSummary } from '../data/types';
 import { useNav } from '../navigation/NavContext';
 
-// On web the home page must fill the viewport without showing a browser scrollbar.
-const webNoScrollbar = Platform.OS === 'web' ? ({ scrollbarWidth: 'none' } as object) : null;
+const WEEK_LABELS = ['日', '一', '二', '三', '四', '五', '六'];
 
 const TOOLS = [
-  { key: 'newLead', label: '新增线索', color: '#19B8F5', Glyph: LeadGlyph, badge: 0 },
-  { key: 'newPlan', label: '新增计划', color: '#7A63F5', Glyph: PlanGlyph, badge: 0 },
-  { key: 'newFollow', label: '新增跟进', color: '#F47C7C', Glyph: FollowGlyph, badge: 0 },
-  { key: 'reminders', label: '跟进提醒', color: '#19B8F5', Glyph: BellGlyph, badge: 8 },
-  { key: 'knowledge', label: '知识库', color: '#17C7A9', Glyph: BookGlyph, badge: 0 },
-  { key: 'checkin', label: '拜访签到', color: '#F5B43C', Glyph: PinGlyph, badge: 0 },
+  { key: 'newLead', label: '新增线索', color: '#19B8F5', Glyph: LeadGlyph },
+  { key: 'newPlan', label: '新增计划', color: '#7A63F5', Glyph: PlanGlyph },
+  { key: 'newFollow', label: '新增跟进', color: '#F47C7C', Glyph: FollowGlyph },
+  { key: 'reminders', label: '跟进提醒', color: '#19B8F5', Glyph: BellGlyph },
+  { key: 'knowledge', label: '知识库', color: '#17C7A9', Glyph: BookGlyph },
+  { key: 'checkin', label: '拜访签到', color: '#F5B43C', Glyph: PinGlyph },
 ] as const;
+
+function toIsoDate(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function startOfWeek(date: Date): Date {
+  const d = new Date(date);
+  d.setDate(d.getDate() - d.getDay());
+  return d;
+}
+
+function buildWeekDates(weekStartIso: string) {
+  const start = new Date(weekStartIso + 'T00:00:00');
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(start);
+    d.setDate(start.getDate() + i);
+    return { day: d.getDate(), date: toIsoDate(d), dot: false };
+  });
+}
 
 export default function HomeTab({ onOpenMenu }: { onOpenMenu: () => void }) {
   const insets = useSafeAreaInsets();
   const { push } = useNav();
-  const { reminders } = useAppData();
-  const [selectedDay, setSelectedDay] = useState(17);
-  const pendingReminders = reminders.filter(r => !r.done).length + 4;
+  const { show } = useToast();
+  const today = useMemo(() => toIsoDate(new Date()), []);
+  const weekStart = useMemo(() => toIsoDate(startOfWeek(new Date())), []);
+  const [selectedDate, setSelectedDate] = useState(today);
+  const [weekDates, setWeekDates] = useState(() => buildWeekDates(weekStart));
+  const [summary, setSummary] = useState<HomeSummary | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const loadHome = useCallback(
+    async (date: string) => {
+      setLoading(true);
+      try {
+        const data = await apiRequest<HomeSummary>(`/api/home?weekStart=${weekStart}&date=${date}`);
+        setSummary(data);
+        if (data.weekDates?.length) {
+          setWeekDates(data.weekDates);
+        }
+      } catch (err) {
+        show(err instanceof Error ? err.message : '加载首页数据失败');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [weekStart, show],
+  );
+
+  useEffect(() => {
+    loadHome(selectedDate);
+  }, [selectedDate, loadHome]);
 
   const openTool = (key: (typeof TOOLS)[number]['key']) => {
     if (key === 'newLead') {
@@ -55,14 +102,17 @@ export default function HomeTab({ onOpenMenu }: { onOpenMenu: () => void }) {
     }
   };
 
+  const plans = summary?.plans ?? [];
+  const reminderCount = summary?.reminderCount ?? 0;
+
+  // 上半部分固定高度且最多显示两条拜访；只有超过两条时才显示“更多”。
+  const visiblePlans = plans.slice(0, 2);
+  const hasMore = plans.length > 2;
+
   return (
     <View style={styles.root}>
       <StatusBar style="light" />
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        bounces={false}
-        style={[styles.scroll, webNoScrollbar]}
-        contentContainerStyle={styles.scrollContent}>
+      <View style={styles.content}>
         <LinearGradient
           colors={['#5A65F5', '#447CF7', '#3E8DF7']}
           start={{ x: 0, y: 0 }}
@@ -78,7 +128,7 @@ export default function HomeTab({ onOpenMenu }: { onOpenMenu: () => void }) {
               <TouchableOpacity hitSlop={10} onPress={() => push({ name: 'search' })}>
                 <SearchIcon size={25} />
               </TouchableOpacity>
-              <TouchableOpacity hitSlop={10} style={{ marginLeft: 20 }} onPress={() => push({ name: 'checkin' })}>
+              <TouchableOpacity hitSlop={10} style={{ marginLeft: 20 }} onPress={() => push({ name: 'scan', mode: 'customer' })}>
                 <ScanIcon size={25} />
               </TouchableOpacity>
             </View>
@@ -88,26 +138,26 @@ export default function HomeTab({ onOpenMenu }: { onOpenMenu: () => void }) {
         {/* Calendar + visits sheet overlapping the gradient header */}
         <View style={styles.sheet}>
           <View style={styles.weekRow}>
-            {WEEK_DAYS.map((d, idx) => (
+            {WEEK_LABELS.map(d => (
               <Text key={d} style={styles.weekDayLabel}>
                 {d}
               </Text>
             ))}
           </View>
           <View style={styles.dateRow}>
-            {WEEK_DATES.map(item => {
-              const active = item.day === selectedDay;
+            {weekDates.map(item => {
+              const active = item.date === selectedDate;
               return (
                 <TouchableOpacity
-                  key={item.day}
+                  key={item.date}
                   activeOpacity={0.7}
-                  onPress={() => setSelectedDay(item.day)}
+                  onPress={() => setSelectedDate(item.date)}
                   style={styles.dateCell}>
                   <View style={[styles.dateCircle, active && styles.dateCircleActive]}>
                     <Text
                       style={[
                         styles.dateText,
-                        item.day === 16 && styles.dateTextBlue,
+                        item.date === today && styles.dateTextBlue,
                         active && styles.dateTextActive,
                       ]}>
                       {item.day}
@@ -119,49 +169,73 @@ export default function HomeTab({ onOpenMenu }: { onOpenMenu: () => void }) {
             })}
           </View>
 
-          {HOME_PLANS.map(plan => (
-            <View key={plan.id} style={styles.planBlock}>
-              <Text style={styles.planTime}>
-                {plan.date} {plan.startTime}–{plan.endTime}
-              </Text>
-              <View style={styles.planBody}>
-                <View style={styles.planAccent} />
-                <View style={styles.planContent}>
-                  <View style={styles.planTitleRow}>
-                    <Text style={styles.planTheme} numberOfLines={1}>
-                      {plan.theme}
+          <View style={styles.planArea}>
+            {loading && !summary ? (
+              <ActivityIndicator style={{ marginVertical: 20 }} color="#2E7BF6" />
+            ) : null}
+
+            {!loading && plans.length === 0 ? (
+              <View style={styles.emptyPlans}>
+                <Text style={styles.emptyPlansText}>当日暂无拜访安排</Text>
+              </View>
+            ) : null}
+
+            {visiblePlans.map(plan => (
+              <View key={plan.id} style={styles.planBlock}>
+                <Text style={styles.planTime}>
+                  {plan.date} {plan.startTime}–{plan.endTime}
+                </Text>
+                <View style={styles.planBody}>
+                  <View style={styles.planAccent} />
+                  <View style={styles.planContent}>
+                    <View style={styles.planTitleRow}>
+                      <Text style={styles.planTheme} numberOfLines={1}>
+                        {plan.theme}
+                      </Text>
+                      <RibbonBadge label={plan.status} tone={plan.status === '未开始' ? 'green' : 'blue'} />
+                    </View>
+                    <View style={styles.planDivider} />
+                    <Text style={styles.planCompany} numberOfLines={1}>
+                      {plan.companyName}
                     </Text>
-                    <RibbonBadge label={plan.status} tone={plan.status === '未开始' ? 'green' : 'blue'} />
-                  </View>
-                  <View style={styles.planDivider} />
-                  <Text style={styles.planCompany}>{plan.companyName}</Text>
-                  <View style={styles.planLineRow}>
-                    <Text style={styles.planLabel}>目的</Text>
-                    <Text style={styles.planValue}>{plan.purpose}</Text>
-                  </View>
-                  <View style={styles.planLineRow}>
-                    <Text style={styles.planLabel}>备注</Text>
-                    <Text style={styles.planValue}>{plan.remark}</Text>
+                    <View style={styles.planLineRow}>
+                      <Text style={styles.planLabel}>目的</Text>
+                      <Text style={styles.planValue} numberOfLines={1}>
+                        {plan.purpose}
+                      </Text>
+                    </View>
+                    {plan.remark ? (
+                      <View style={styles.planLineRow}>
+                        <Text style={styles.planLabel}>备注</Text>
+                        <Text style={styles.planValue} numberOfLines={1}>
+                          {plan.remark}
+                        </Text>
+                      </View>
+                    ) : null}
                   </View>
                 </View>
               </View>
-            </View>
-          ))}
+            ))}
+          </View>
 
-          <TouchableOpacity activeOpacity={0.7} style={styles.moreRow} onPress={() => push({ name: 'plans' })}>
-            <Text style={styles.moreText}>更多</Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <ChevronRightIcon size={15} color="#8C919C" />
-              <ChevronRightIcon size={15} color="#8C919C" />
-            </View>
-          </TouchableOpacity>
+          <View style={styles.moreWrap}>
+            {hasMore ? (
+              <TouchableOpacity activeOpacity={0.7} style={styles.moreRow} onPress={() => push({ name: 'plans' })}>
+                <Text style={styles.moreText}>更多</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <ChevronRightIcon size={15} color="#8C919C" />
+                  <ChevronRightIcon size={15} color="#8C919C" />
+                </View>
+              </TouchableOpacity>
+            ) : null}
+          </View>
         </View>
 
         <View style={styles.toolsSection}>
           <Text style={styles.toolsTitle}>销售工具</Text>
           <View style={styles.toolsGrid}>
             {TOOLS.map(tool => {
-              const badge = tool.key === 'reminders' ? pendingReminders : tool.badge;
+              const badge = tool.key === 'reminders' ? reminderCount : 0;
               return (
                 <TouchableOpacity
                   key={tool.key}
@@ -182,15 +256,14 @@ export default function HomeTab({ onOpenMenu }: { onOpenMenu: () => void }) {
             })}
           </View>
         </View>
-      </ScrollView>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#F3F4F8' },
-  scroll: { flex: 1 },
-  scrollContent: { flexGrow: 1, paddingBottom: 0 },
+  content: { flex: 1 },
   hero: {
     height: 180,
     borderTopLeftRadius: 0,
@@ -240,7 +313,8 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 28,
     paddingHorizontal: 22,
     paddingTop: 12,
-    paddingBottom: 12,
+    paddingBottom: 6,
+    height: 400,
   },
   weekRow: {
     flexDirection: 'row',
@@ -289,6 +363,15 @@ const styles = StyleSheet.create({
     backgroundColor: '#2E7BF6',
     marginTop: 3,
   },
+  emptyPlans: {
+    paddingVertical: 40,
+    alignItems: 'center',
+  },
+  emptyPlansText: {
+    fontSize: 14,
+    color: '#9AA0A6',
+  },
+  planArea: { height: 272, overflow: 'hidden' },
   planBlock: {
     marginBottom: 8,
   },
@@ -350,17 +433,20 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-end',
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 4,
-    paddingBottom: 2,
+    marginTop: 0,
+    paddingBottom: 0,
   },
+  moreWrap: { height: 28, justifyContent: 'center' },
   moreText: {
     fontSize: 15,
     color: '#8C919C',
     marginRight: 2,
   },
   toolsSection: {
-    marginTop: 10,
+    flex: 1,
+    justifyContent: 'flex-end',
     paddingHorizontal: 18,
+    paddingBottom: 10,
   },
   toolsTitle: {
     fontSize: 17,
@@ -375,7 +461,7 @@ const styles = StyleSheet.create({
   toolItem: {
     width: '33.33%',
     alignItems: 'center',
-    marginBottom: 6,
+    marginBottom: 8,
   },
   toolIconWrap: {
     width: 52,

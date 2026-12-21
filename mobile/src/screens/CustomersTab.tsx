@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FilterIcon, SearchIcon } from '../components/CosIcons';
 import { EmptyState, RibbonBadge, TagPill, useToast } from '../components/CosUI';
 import { useAppData } from '../data/AppData';
-import { CustomerType } from '../data/mock';
+import { CustomerType } from '../data/types';
 import { useNav } from '../navigation/NavContext';
 
 const TABS: Array<{ label: string; type: CustomerType | '全部' }> = [
@@ -30,8 +30,8 @@ export default function CustomersTab() {
       const matchQuery =
         !q ||
         c.name.toLowerCase().includes(q) ||
-        c.contactName.toLowerCase().includes(q) ||
-        c.phone.includes(q);
+        (c.contactName ?? '').toLowerCase().includes(q) ||
+        (c.phone ?? '').includes(q);
       return matchTab && matchQuery;
     });
   }, [customers, query, activeTab]);

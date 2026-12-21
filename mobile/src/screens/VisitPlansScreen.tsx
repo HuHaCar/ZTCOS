@@ -2,7 +2,7 @@ import React from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { FilterIcon, PlusIcon } from '../components/CosIcons';
-import { RibbonBadge, ScreenHeader, useToast } from '../components/CosUI';
+import { RibbonBadge, ScreenHeader, TagPill, useToast } from '../components/CosUI';
 import { useAppData } from '../data/AppData';
 import { useNav } from '../navigation/NavContext';
 
@@ -24,7 +24,11 @@ export default function VisitPlansScreen() {
       />
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {plans.map(plan => (
-          <View key={plan.id} style={styles.card}>
+          <TouchableOpacity
+            key={plan.id}
+            activeOpacity={0.85}
+            style={styles.card}
+            onPress={() => push({ name: 'newPlan', planId: plan.id })}>
             <Text style={styles.timeText}>
               {plan.date} {plan.startTime}–{plan.endTime}
             </Text>
@@ -35,7 +39,11 @@ export default function VisitPlansScreen() {
                   <Text style={styles.theme} numberOfLines={1}>
                     {plan.theme}
                   </Text>
-                  <RibbonBadge label={plan.status} tone={plan.status === '未开始' ? 'green' : 'blue'} />
+                  {plan.status === '已取消' ? (
+                    <TagPill label="已取消" tone="gray" />
+                  ) : (
+                    <RibbonBadge label={plan.status} tone={plan.status === '未开始' ? 'green' : 'blue'} />
+                  )}
                 </View>
                 <View style={styles.divider} />
                 <Text style={styles.company}>{plan.companyName}</Text>
@@ -49,7 +57,7 @@ export default function VisitPlansScreen() {
                 </View>
               </View>
             </View>
-          </View>
+          </TouchableOpacity>
         ))}
         <View style={{ height: 90 }} />
       </ScrollView>

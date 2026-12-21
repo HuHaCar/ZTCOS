@@ -2,7 +2,7 @@ package com.ztcos.common;
 
 import org.springframework.http.HttpStatus;
 
-/** Business exception carrying an HTTP status and a stable machine-readable code. */
+/** 业务异常，携带 HTTP 状态码和稳定的错误码。 */
 public class ApiException extends RuntimeException {
 
     private final HttpStatus status;

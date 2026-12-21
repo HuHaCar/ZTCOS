@@ -1,80 +1,213 @@
-import React from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Image,
+  Modal,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Circle, Ellipse, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
-import { ClipboardIcon, MapPinSmall } from '../components/CosIcons';
+import { captureRef } from 'react-native-view-shot';
+import { apiRequest, uploadImage } from '../api/client';
+import { ClipboardIcon, MapPinSmall, ScanIcon } from '../components/CosIcons';
 import { ScreenHeader, useToast } from '../components/CosUI';
+import MapLeaflet from '../components/MapLeaflet';
 import { useAppData } from '../data/AppData';
+import { CustomerDetail, NearbyCustomer } from '../data/types';
 import { useNav } from '../navigation/NavContext';
+import { CurrentCoords, getCurrentCoords } from '../utils/location';
 
-/** Lightweight stylised map used in the demo (no native map SDK needed). */
-function MapIllustration() {
-  return (
-    <Svg width="100%" height="100%" viewBox="0 0 360 300" preserveAspectRatio="xMidYMid slice">
-      <Rect x="0" y="0" width="360" height="300" fill="#F3EFE0" />
-      {/* Green blocks */}
-      <Rect x="0" y="0" width="120" height="96" fill="#DCE9CF" />
-      <Rect x="230" y="0" width="130" height="70" fill="#DCE9CF" />
-      <Rect x="0" y="210" width="90" height="90" fill="#DCE9CF" />
-      <Rect x="250" y="210" width="110" height="90" fill="#E3EED8" />
-      {/* River */}
-      <Path d="M300 0c-12 60-46 90-58 150s-8 100-20 150h44c10-54 4-96 16-150s44-88 54-150h-36z" fill="#B9DDF5" />
-      {/* Roads */}
-      <Path d="M0 110L360 96" stroke="#FFFFFF" strokeWidth="14" />
-      <Path d="M0 110L360 96" stroke="#D8D3C1" strokeWidth="1.5" />
-      <Path d="M96 0L120 300" stroke="#FFFFFF" strokeWidth="12" />
-      <Path d="M96 0L120 300" stroke="#D8D3C1" strokeWidth="1.5" />
-      <Path d="M190 0L182 300" stroke="#FFFFFF" strokeWidth="10" />
-      <Path d="M0 210L360 202" stroke="#FFFFFF" strokeWidth="16" />
-      <Path d="M0 210L360 202" stroke="#D8D3C1" strokeWidth="1.5" />
-      <Path d="M240 0L268 300" stroke="#F7E8B8" strokeWidth="8" />
-      {/* Labels */}
-      <SvgText x="18" y="26" fontSize="8" fill="#7B7F88">Yihaiyun Peak Co., Ltd</SvgText>
-      <SvgText x="18" y="38" fontSize="8" fill="#7B7F88">意海云峰科技有限公司</SvgText>
-      <SvgText x="8" y="62" fontSize="8" fill="#6D717A">Yuanchuang Information</SvgText>
-      <SvgText x="8" y="74" fontSize="8" fill="#6D717A">远创信息神舟电脑大厦</SvgText>
-      <SvgText x="128" y="78" fontSize="8.5" fill="#50545C">Hasee Computer Mansion</SvgText>
-      <SvgText x="128" y="90" fontSize="8.5" fill="#50545C">神舟电脑大厦</SvgText>
-      <SvgText x="145" y="170" fontSize="8" fill="#6A6E77">Shenzhen Lanfu Technology Co., Ltd.</SvgText>
-      <SvgText x="140" y="182" fontSize="8" fill="#6A6E77">深圳揽富科技有限责任公司</SvgText>
-      <SvgText x="196" y="244" fontSize="8.5" fill="#565A63">Guangshen Driving School</SvgText>
-      <SvgText x="190" y="255" fontSize="8.5" fill="#565A63">广深驾校黄金山训练场</SvgText>
-      <Line x1="302" y1="20" x2="322" y2="288" stroke="#FFFFFF" strokeWidth="2" />
-      <SvgText x="296" y="190" fontSize="7.5" fill="#7A7E87" transform="rotate(-78 296 190)">Jintian Avenue</SvgText>
-      <SvgText x="152" y="289" fontSize="8.5" fill="#555962">Bei'er Road</SvgText>
-      <Line x1="0" y1="282" x2="360" y2="272" stroke="#FFFFFF" strokeWidth="8" />
-      {/* Geofence circle (500m) */}
-      <Circle cx="170" cy="150" r="92" fill="rgba(66,150,245,0.22)" stroke="#4A9AF5" strokeWidth="1.6" />
-      {/* Location pin */}
-      <Circle cx="170" cy="150" r="17" fill="rgba(255,255,255,0.85)" />
-      <Path d="M170 128c-8.6 0-15.5 6.8-15.5 15.3 0 11.2 15.5 27 15.5 27s15.5-15.8 15.5-27c0-8.5-6.9-15.3-15.5-15.3z" fill="#F0483E" />
-      <Circle cx="170" cy="143" r="5.5" fill="#FFFFFF" />
-      {/* Parking icons */}
-      <Circle cx="48" cy="44" r="7" fill="#4A87D8" />
-      <SvgText x="48" y="47" fontSize="8" fontWeight="700" fill="#FFFFFF" textAnchor="middle">P</SvgText>
-      <Circle cx="212" cy="140" r="7" fill="#4A87D8" />
-      <SvgText x="212" y="143" fontSize="8" fontWeight="700" fill="#FFFFFF" textAnchor="middle">P</SvgText>
-      {/* Watermark */}
-      {[0, 1, 2, 3].map(i => (
-        <SvgText
-          key={i}
-          x={10 + i * 90}
-          y={120 + i * 20}
-          fontSize="11"
-          fill="rgba(120,120,120,0.16)"
-          transform={`rotate(-28 ${10 + i * 90} ${120 + i * 20})`}>
-          陶渊明 7056
-        </SvgText>
-      ))}
-      <Ellipse cx="170" cy="170" rx="150" ry="130" fill="none" />
-    </Svg>
-  );
+function nowText(): string {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
-export default function CheckInScreen() {
-  const { pop } = useNav();
-  const { nearby, checkedIn, checkIn } = useAppData();
+/** Web 预览端用 canvas 把水印绘制到图片上。 */
+async function watermarkOnWeb(uri: string, lines: string[]): Promise<string> {
+  const doc: any = (globalThis as any).document;
+  if (!doc) {
+    return uri;
+  }
+  const img = new (globalThis as any).Image();
+  img.crossOrigin = 'anonymous';
+  await new Promise<void>((resolve, reject) => {
+    img.onload = () => resolve();
+    img.onerror = () => reject(new Error('图片加载失败'));
+    img.src = uri;
+  });
+  const canvas = doc.createElement('canvas');
+  canvas.width = img.naturalWidth || img.width;
+  canvas.height = img.naturalHeight || img.height;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  const fontSize = Math.max(14, Math.round(canvas.width / 26));
+  const barHeight = fontSize * (lines.length * 1.45 + 1.0);
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
+  ctx.fillRect(0, canvas.height - barHeight, canvas.width, barHeight);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = `600 ${fontSize}px sans-serif`;
+  lines.forEach((line, idx) => {
+    ctx.fillText(line, fontSize, canvas.height - barHeight + fontSize * (1.15 + idx * 1.45));
+  });
+  return canvas.toDataURL('image/jpeg', 0.88);
+}
+
+export default function CheckInScreen({ customerId }: { customerId?: number | string }) {
+  const { pop, push } = useNav();
+  const { nearby, checkedIn, checkIn, loadNearby } = useAppData();
   const { show } = useToast();
+  const [directCustomer, setDirectCustomer] = useState<NearbyCustomer | null>(null);
+  const [loadingDirect, setLoadingDirect] = useState(false);
+  const [coords, setCoords] = useState<CurrentCoords | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [locationError, setLocationError] = useState<string | null>(null);
+  const [pendingCustomer, setPendingCustomer] = useState<NearbyCustomer | null>(null);
+  const [photoUri, setPhotoUri] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const previewRef = useRef<any>(null);
+
+  // 调用 expo-location 获取真实当前位置，再按该坐标查询 500m 内客户。
+  const locate = useCallback(async () => {
+    setLocating(true);
+    setLocationError(null);
+    try {
+      const current = await getCurrentCoords();
+      setCoords(current);
+      if (customerId == null) {
+        await loadNearby(current.latitude, current.longitude);
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : '获取当前位置失败，请稍后重试';
+      setLocationError(message);
+      show(message);
+    } finally {
+      setLocating(false);
+    }
+  }, [customerId, loadNearby, show]);
+
+  useEffect(() => {
+    locate();
+  }, [locate]);
+
+  // 通过签到二维码进入时，页面只展示该客户。
+  useEffect(() => {
+    if (customerId == null) {
+      setDirectCustomer(null);
+      return;
+    }
+    let active = true;
+    setLoadingDirect(true);
+    apiRequest<CustomerDetail>(`/api/customers/${customerId}`)
+      .then(detail => {
+        if (!active) {
+          return;
+        }
+        setDirectCustomer({
+          id: detail.id,
+          name: detail.name,
+          address: detail.address ?? '',
+          distance: 0,
+          latitude: detail.latitude != null ? Number(detail.latitude) : null,
+          longitude: detail.longitude != null ? Number(detail.longitude) : null,
+        });
+      })
+      .catch(err => {
+        if (active) {
+          show(err instanceof Error ? err.message : '加载客户信息失败');
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setLoadingDirect(false);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [customerId, show]);
+
+  const list = useMemo(() => {
+    if (customerId != null) {
+      return directCustomer ? [directCustomer] : [];
+    }
+    return nearby;
+  }, [customerId, directCustomer, nearby]);
+
+  const pickImage = async (fromCamera: boolean) => {
+    try {
+      if (fromCamera) {
+        const perm = await ImagePicker.requestCameraPermissionsAsync();
+        if (!perm.granted) {
+          show('需要相机权限才能拍照');
+          return;
+        }
+        const res = await ImagePicker.launchCameraAsync({ quality: 0.8 });
+        if (!res.canceled && res.assets[0]?.uri) {
+          setPhotoUri(res.assets[0].uri);
+        }
+      } else {
+        const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!perm.granted && Platform.OS !== 'web') {
+          show('需要相册权限才能选择图片');
+          return;
+        }
+        const res = await ImagePicker.launchImageLibraryAsync({
+          mediaTypes: ['images'],
+          quality: 0.8,
+        });
+        if (!res.canceled && res.assets[0]?.uri) {
+          setPhotoUri(res.assets[0].uri);
+        }
+      }
+    } catch (err) {
+      show(err instanceof Error ? err.message : '选择图片失败');
+    }
+  };
+
+  const watermarkLines = (name: string) => [
+    `时间：${nowText()}`,
+    `客户：${name}`,
+    `位置：${coords ? `${coords.latitude.toFixed(6)}, ${coords.longitude.toFixed(6)}` : '定位中'}`,
+  ];
+
+  const confirmCheckIn = async () => {
+    if (!pendingCustomer || submitting) {
+      return;
+    }
+    if (!coords) {
+      show('尚未获取到当前位置，请先点击“重新定位”');
+      return;
+    }
+    if (!photoUri) {
+      show('请先拍摄或选择一张签到照片');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const lines = watermarkLines(pendingCustomer.name);
+      let finalUri = photoUri;
+      if (Platform.OS === 'web') {
+        finalUri = await watermarkOnWeb(photoUri, lines);
+      } else if (previewRef.current) {
+        finalUri = await captureRef(previewRef as any, { format: 'jpg', quality: 0.88 });
+      }
+      const url = await uploadImage(finalUri, `checkin-${pendingCustomer.id}.jpg`);
+      await checkIn(pendingCustomer.id, coords.latitude, coords.longitude, url);
+      show(`签到成功：${pendingCustomer.name}`);
+      setPendingCustomer(null);
+      setPhotoUri(null);
+    } catch (err) {
+      show(err instanceof Error ? err.message : '签到失败，请稍后重试');
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
@@ -82,26 +215,61 @@ export default function CheckInScreen() {
         title="签到"
         onBack={pop}
         right={
-          <TouchableOpacity hitSlop={10} onPress={() => show('签到记录：今日已签到 ' + Object.keys(checkedIn).length + ' 家（演示）')}>
-            <ClipboardIcon size={22} color="#7F8490" />
-          </TouchableOpacity>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+            <TouchableOpacity hitSlop={8} onPress={() => push({ name: 'scan', mode: 'checkin' })}>
+              <ScanIcon size={21} color="#7F8490" />
+            </TouchableOpacity>
+            <TouchableOpacity
+              hitSlop={8}
+              onPress={() => show('今日已签到 ' + Object.keys(checkedIn).length + ' 家（演示）')}>
+              <ClipboardIcon size={22} color="#7F8490" />
+            </TouchableOpacity>
+          </View>
         }
       />
       <View style={styles.mapWrap}>
-        <MapIllustration />
+        {coords ? (
+          <MapLeaflet latitude={coords.latitude} longitude={coords.longitude} />
+        ) : (
+          <View style={styles.mapLoading}>
+            {locating ? (
+              <>
+                <ActivityIndicator color="#2E7BF6" />
+                <Text style={styles.mapLoadingText}>正在获取当前位置…</Text>
+              </>
+            ) : (
+              <>
+                <Text style={styles.mapLoadingText}>{locationError ?? '尚未获取当前位置'}</Text>
+                <TouchableOpacity style={styles.retryBtn} activeOpacity={0.8} onPress={locate}>
+                  <Text style={styles.retryBtnText}>重新定位</Text>
+                </TouchableOpacity>
+              </>
+            )}
+          </View>
+        )}
       </View>
       <View style={styles.sheet}>
         <View style={styles.sheetHeader}>
-          <Text style={styles.sheetTitle}>仅展示范围500m内的客户</Text>
-          <TouchableOpacity hitSlop={8} onPress={() => show('已重新定位到当前位置（演示）')}>
-            <Text style={styles.relocate}>重新定位</Text>
+          <Text style={styles.sheetTitle}>
+            {customerId != null ? '扫码签到客户' : '仅展示范围500m内的客户'}
+          </Text>
+          <TouchableOpacity hitSlop={8} onPress={locate} disabled={locating}>
+            <Text style={styles.relocate}>{locating ? '定位中…' : '重新定位'}</Text>
           </TouchableOpacity>
         </View>
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 16 }}>
-          {nearby.map((item, index) => {
-            const signedTime = checkedIn[item.id];
+          {loadingDirect || locating ? <ActivityIndicator style={{ marginTop: 30 }} color="#2E7BF6" /> : null}
+          {!loadingDirect && !locating && list.length === 0 ? (
+            <View style={styles.emptyBox}>
+              <Text style={styles.emptyText}>
+                {locationError ? '定位失败，请检查定位权限后重新定位' : '附近 500m 内暂无可签到的客户'}
+              </Text>
+            </View>
+          ) : null}
+          {list.map(item => {
+            const signedTime = checkedIn[String(item.id)];
             return (
-              <View key={item.id} style={styles.card}>
+              <View key={String(item.id)} style={styles.card}>
                 <View style={styles.cardInfo}>
                   <Text style={styles.name}>{item.name}</Text>
                   <View style={styles.addrRow}>
@@ -116,8 +284,8 @@ export default function CheckInScreen() {
                   disabled={!!signedTime}
                   style={[styles.signBtn, signedTime && styles.signBtnDone]}
                   onPress={() => {
-                    checkIn(item.id);
-                    show(`签到成功：${item.name}`);
+                    setPhotoUri(null);
+                    setPendingCustomer(item);
                   }}>
                   <Text style={[styles.signText, signedTime && styles.signTextDone]}>
                     {signedTime ? `${signedTime} 已签` : '签到'}
@@ -128,6 +296,75 @@ export default function CheckInScreen() {
           })}
         </ScrollView>
       </View>
+
+      {/* Check-in photo + watermark preview modal */}
+      <Modal
+        visible={!!pendingCustomer}
+        transparent
+        animationType="fade"
+        onRequestClose={() => { if (!submitting) { setPendingCustomer(null); } }}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>签到照片</Text>
+            <Text style={styles.modalSubtitle}>
+              {pendingCustomer?.name} · 上传前会自动添加时间、客户和位置水印
+            </Text>
+            <View style={styles.photoBox} ref={previewRef} collapsable={false}>
+              {photoUri ? (
+                <Image source={{ uri: photoUri }} style={styles.photo} resizeMode="cover" />
+              ) : (
+                <View style={styles.photoPlaceholder}>
+                  <Text style={styles.photoPlaceholderText}>请拍摄或选择 1 张签到照片（≤5MB，jpg/png）</Text>
+                </View>
+              )}
+              {photoUri && pendingCustomer ? (
+                <View style={styles.watermark}>
+                  {watermarkLines(pendingCustomer.name).map(line => (
+                    <Text key={line} style={styles.watermarkText}>
+                      {line}
+                    </Text>
+                  ))}
+                </View>
+              ) : null}
+            </View>
+            <View style={styles.photoActions}>
+              <TouchableOpacity
+                style={styles.photoBtn}
+                disabled={submitting}
+                onPress={() => pickImage(true)}>
+                <Text style={styles.photoBtnText}>拍照</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.photoBtn}
+                disabled={submitting}
+                onPress={() => pickImage(false)}>
+                <Text style={styles.photoBtnText}>从相册选择</Text>
+              </TouchableOpacity>
+            </View>
+            <View style={styles.modalFooter}>
+              <TouchableOpacity
+                style={[styles.modalBtn, styles.modalCancel]}
+                disabled={submitting}
+                onPress={() => {
+                  setPendingCustomer(null);
+                  setPhotoUri(null);
+                }}>
+                <Text style={styles.modalCancelText}>取消</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.modalBtn, styles.modalConfirm, (!photoUri || submitting) && { opacity: 0.6 }]}
+                disabled={!photoUri || submitting}
+                onPress={confirmCheckIn}>
+                {submitting ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.modalConfirmText}>确认签到</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -135,8 +372,46 @@ export default function CheckInScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#FFFFFF' },
   mapWrap: {
-    height: 340,
-    backgroundColor: '#F3EFE0',
+    height: 310,
+    backgroundColor: '#E8EEF5',
+    overflow: 'hidden',
+  },
+  mapLoading: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+  },
+  mapLoadingText: {
+    marginTop: 10,
+    fontSize: 13.5,
+    color: '#6B707C',
+    textAlign: 'center',
+  },
+  retryBtn: {
+    marginTop: 12,
+    paddingHorizontal: 18,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#2E7BF6',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  retryBtnText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  geofence: {
+    position: 'absolute',
+    alignSelf: 'center',
+    top: 35,
+    width: 240,
+    height: 240,
+    borderRadius: 120,
+    borderWidth: 2,
+    borderColor: 'rgba(46,123,246,0.7)',
+    backgroundColor: 'rgba(46,123,246,0.14)',
   },
   sheet: {
     flex: 1,
@@ -154,6 +429,14 @@ const styles = StyleSheet.create({
     fontSize: 14.5,
     fontWeight: '600',
     color: '#3A3E48',
+  },
+  emptyBox: {
+    paddingVertical: 50,
+    alignItems: 'center',
+  },
+  emptyText: {
+    fontSize: 14,
+    color: '#9AA0A6',
   },
   relocate: {
     fontSize: 14.5,
@@ -213,5 +496,110 @@ const styles = StyleSheet.create({
   signTextDone: {
     color: '#24A96B',
     fontSize: 12.5,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(10,14,28,0.5)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 18,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 420,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    padding: 16,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#1E222C',
+  },
+  modalSubtitle: {
+    marginTop: 4,
+    fontSize: 12.5,
+    color: '#7C818D',
+  },
+  photoBox: {
+    marginTop: 12,
+    height: 210,
+    borderRadius: 12,
+    overflow: 'hidden',
+    backgroundColor: '#F2F4F8',
+  },
+  photo: { width: '100%', height: '100%' },
+  photoPlaceholder: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+  },
+  photoPlaceholderText: {
+    fontSize: 13.5,
+    color: '#9AA0A6',
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+  watermark: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  watermarkText: {
+    color: '#FFFFFF',
+    fontSize: 11.5,
+    lineHeight: 17,
+    fontWeight: '600',
+  },
+  photoActions: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 12,
+  },
+  photoBtn: {
+    flex: 1,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#EDF4FF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  photoBtnText: {
+    color: '#2E7BF6',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  modalFooter: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 14,
+  },
+  modalBtn: {
+    flex: 1,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalCancel: {
+    backgroundColor: '#F2F3F6',
+  },
+  modalCancelText: {
+    color: '#5C626E',
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  modalConfirm: {
+    backgroundColor: '#2E7BF6',
+  },
+  modalConfirmText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '600',
   },
 });

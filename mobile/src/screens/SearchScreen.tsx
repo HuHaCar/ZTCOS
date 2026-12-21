@@ -8,10 +8,10 @@ import { useNav } from '../navigation/NavContext';
 
 const HOT_KEYWORDS = ['云途物流', '北京奥库', '王海', '138001', '华慧东方'];
 
-export default function SearchScreen() {
+export default function SearchScreen({ initialQuery }: { initialQuery?: string }) {
   const { pop, push } = useNav();
   const { customers } = useAppData();
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initialQuery ?? '');
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -21,8 +21,8 @@ export default function SearchScreen() {
     return customers.filter(
       c =>
         c.name.toLowerCase().includes(q) ||
-        c.contactName.toLowerCase().includes(q) ||
-        c.phone.includes(q),
+        (c.contactName ?? '').toLowerCase().includes(q) ||
+        (c.phone ?? '').includes(q),
     );
   }, [customers, query]);
 

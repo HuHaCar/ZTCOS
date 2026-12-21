@@ -1,45 +1,116 @@
-import React, { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Image,
+  Linking,
+  Modal,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import QRCode from 'react-native-qrcode-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { apiRequest, fileUrl } from '../api/client';
 import { PhoneIcon } from '../components/CosIcons';
 import { EmptyState, RibbonBadge, ScreenHeader, TagPill, useToast } from '../components/CosUI';
-import { useAppData } from '../data/AppData';
+import { CustomerDetail } from '../data/types';
 import { useNav } from '../navigation/NavContext';
 
 type DetailTab = '跟进记录' | '拜访计划' | '基本信息';
 
-export default function CustomerDetailScreen({ customerId }: { customerId: string }) {
+export default function CustomerDetailScreen({ customerId }: { customerId: number | string }) {
   const { pop, push } = useNav();
-  const { customers, plans } = useAppData();
   const { show } = useToast();
   const [tab, setTab] = useState<DetailTab>('跟进记录');
-  const customer = useMemo(() => customers.find(c => c.id === customerId), [customers, customerId]);
+  const [detail, setDetail] = useState<CustomerDetail | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [qrCodes, setQrCodes] = useState<{ customerContent: string; checkinContent: string } | null>(null);
 
-  if (!customer) {
+  const openQr = async () => {
+    try {
+      const data = await apiRequest<{ customerContent: string; checkinContent: string }>(
+        `/api/customers/${customerId}/qrcode`,
+      );
+      setQrCodes(data);
+    } catch (err) {
+      show(err instanceof Error ? err.message : '获取客户二维码失败');
+    }
+  };
+
+  const dial = async (phone: string) => {
+    try {
+      const can = await Linking.canOpenURL(`tel:${phone}`);
+      if (can) {
+        await Linking.openURL(`tel:${phone}`);
+      } else {
+        show(`当前设备不支持拨号：${phone}`);
+      }
+    } catch {
+      show(`正在拨打 ${phone}（演示）`);
+    }
+  };
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      setDetail(await apiRequest<CustomerDetail>(`/api/customers/${customerId}`));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '加载客户详情失败');
+    } finally {
+      setLoading(false);
+    }
+  }, [customerId]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  if (loading) {
     return (
       <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
         <ScreenHeader title="客户详情" onBack={pop} />
-        <EmptyState text="客户不存在或已删除" />
+        <ActivityIndicator style={{ marginTop: 60 }} color="#2E7BF6" />
       </SafeAreaView>
     );
   }
 
-  const customerPlans = plans.filter(
-    p => p.customerId === customer.id || p.companyName.includes(customer.name.slice(0, 4)),
-  );
+  if (!detail) {
+    return (
+      <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
+        <ScreenHeader title="客户详情" onBack={pop} />
+        <EmptyState text={error ?? '客户不存在或已删除'} />
+      </SafeAreaView>
+    );
+  }
+
+  const primaryContact = detail.contacts[0];
+  const phone = detail.phone ?? primaryContact?.phone ?? '';
+  const contactTitle = detail.contactTitle ?? primaryContact?.title ?? '';
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <ScreenHeader title="客户详情" onBack={pop} />
+      <ScreenHeader
+        title="客户详情"
+        onBack={pop}
+        right={
+          <TouchableOpacity hitSlop={8} onPress={() => push({ name: 'customerEdit', customerId: detail.id })}>
+            <Text style={styles.headerAction}>编辑</Text>
+          </TouchableOpacity>
+        }
+      />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
         <View style={styles.topCard}>
           <View style={styles.titleRow}>
-            <Text style={styles.company}>{customer.name}</Text>
-            {customer.ribbon ? <RibbonBadge label={customer.ribbon} tone="blue" /> : null}
+            <Text style={styles.company}>{detail.name}</Text>
+            {detail.ribbon ? <RibbonBadge label={detail.ribbon} tone="blue" /> : null}
           </View>
           <View style={styles.tagsRow}>
-            <TagPill label={customer.type} tone={customer.type === '成交客户' ? 'cyan' : 'blue'} />
-            {customer.tags.map((tag, idx) => (
+            <TagPill label={detail.type} tone={detail.type === '成交客户' ? 'cyan' : 'blue'} />
+            {detail.tags.map((tag, idx) => (
               <TagPill key={tag.label + idx} label={tag.label} tone={tag.tone} />
             ))}
           </View>
@@ -47,23 +118,26 @@ export default function CustomerDetailScreen({ customerId }: { customerId: strin
           <View style={styles.contactRow}>
             <View style={{ flex: 1 }}>
               <Text style={styles.contactName}>
-                {customer.contactName} · {customer.contactTitle}
+                {detail.contactName ?? '暂无联系人'}
+                {contactTitle ? ` · ${contactTitle}` : ''}
               </Text>
-              <Text style={styles.contactPhone}>{customer.phone}</Text>
+              <Text style={styles.contactPhone}>{phone || '暂无电话'}</Text>
             </View>
-            <TouchableOpacity
-              style={styles.callBtn}
-              activeOpacity={0.8}
-              onPress={() => show(`正在拨打 ${customer.phone}（演示）`)}>
-              <PhoneIcon size={20} color="#2E7BF6" />
-            </TouchableOpacity>
+            {phone ? (
+              <TouchableOpacity
+                style={styles.callBtn}
+                activeOpacity={0.8}
+                onPress={() => dial(phone)}>
+                <PhoneIcon size={20} color="#2E7BF6" />
+              </TouchableOpacity>
+            ) : null}
           </View>
 
           <View style={styles.actionsRow}>
             <TouchableOpacity
               style={styles.actionBtnPrimary}
               activeOpacity={0.85}
-              onPress={() => push({ name: 'newFollow', customerId: customer.id })}>
+              onPress={() => push({ name: 'newFollow', customerId: detail.id })}>
               <Text style={styles.actionTextPrimary}>写跟进</Text>
             </TouchableOpacity>
             <TouchableOpacity
@@ -77,6 +151,11 @@ export default function CustomerDetailScreen({ customerId }: { customerId: strin
               activeOpacity={0.85}
               onPress={() => push({ name: 'checkin' })}>
               <Text style={styles.actionText}>拜访签到</Text>
+            </TouchableOpacity>
+          </View>
+          <View style={styles.qrRow}>
+            <TouchableOpacity style={styles.qrBtn} activeOpacity={0.8} onPress={openQr}>
+              <Text style={styles.qrBtnText}>客户二维码 / 签到码</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -94,16 +173,23 @@ export default function CustomerDetailScreen({ customerId }: { customerId: strin
         </View>
 
         {tab === '跟进记录' ? (
-          customer.follows.length === 0 ? (
+          detail.follows.length === 0 ? (
             <EmptyState text="暂无跟进记录，点击「写跟进」添加" />
           ) : (
-            customer.follows.map(record => (
+            detail.follows.map(record => (
               <View key={record.id} style={styles.card}>
                 <View style={styles.recordHeader}>
                   <TagPill label={record.method} tone={record.method === '上门' ? 'purple' : 'blue'} />
                   <Text style={styles.recordDate}>{record.date}</Text>
                 </View>
                 <Text style={styles.recordContent}>{record.content}</Text>
+                {record.attachments && record.attachments.length > 0 ? (
+                  <View style={styles.attachRow}>
+                    {record.attachments.map(url => (
+                      <Image key={url} source={{ uri: fileUrl(url) }} style={styles.attachImg} />
+                    ))}
+                  </View>
+                ) : null}
                 {record.next ? (
                   <View style={styles.nextBox}>
                     <Text style={styles.nextLabel}>下一步</Text>
@@ -117,10 +203,10 @@ export default function CustomerDetailScreen({ customerId }: { customerId: strin
         ) : null}
 
         {tab === '拜访计划' ? (
-          customerPlans.length === 0 ? (
+          detail.plans.length === 0 ? (
             <EmptyState text="暂无拜访计划" />
           ) : (
-            customerPlans.map(plan => (
+            detail.plans.map(plan => (
               <View key={plan.id} style={styles.card}>
                 <Text style={styles.planTime}>
                   {plan.date} {plan.startTime}–{plan.endTime}
@@ -141,13 +227,19 @@ export default function CustomerDetailScreen({ customerId }: { customerId: strin
         {tab === '基本信息' ? (
           <View style={styles.card}>
             {[
-              ['客户类型', customer.type],
-              ['所属行业', customer.industry],
-              ['客户来源', customer.source],
-              ['负责人', customer.owner],
-              ['创建时间', customer.createdAt],
-              ['客户地址', customer.address],
-              ['备注', customer.remark],
+              ['客户类型', detail.type],
+              ['所属行业', detail.industry || '—'],
+              ['客户来源', detail.source || '—'],
+              ['负责人', detail.owner || '—'],
+              [
+                '1档/1星/黑名单',
+                `${detail.level ? detail.level + '档' : '未设置'} / ${
+                  detail.starRating ? detail.starRating + '星' : '未设置'
+                } / ${detail.blacklisted ? '黑名单' : '正常'}`,
+              ],
+              ['创建时间', detail.createdAt || '—'],
+              ['客户地址', detail.address || '—'],
+              ['备注', detail.remark || '—'],
             ].map(([label, value]) => (
               <View key={label} style={styles.infoRow}>
                 <Text style={styles.infoLabel}>{label}</Text>
@@ -157,6 +249,32 @@ export default function CustomerDetailScreen({ customerId }: { customerId: strin
           </View>
         ) : null}
       </ScrollView>
+
+      <Modal visible={!!qrCodes} transparent animationType="fade" onRequestClose={() => setQrCodes(null)}>
+        <View style={styles.qrOverlay}>
+          <View style={styles.qrModal}>
+            <Text style={styles.qrTitle}>客户二维码</Text>
+            <Text style={styles.qrSubtitle}>{detail.name}</Text>
+            {qrCodes ? (
+              <View style={styles.qrContent}>
+                <View style={styles.qrItem}>
+                  <QRCode value={qrCodes.customerContent} size={140} />
+                  <Text style={styles.qrLabel}>扫码定位客户</Text>
+                  <Text style={styles.qrCodeText}>{qrCodes.customerContent}</Text>
+                </View>
+                <View style={styles.qrItem}>
+                  <QRCode value={qrCodes.checkinContent} size={140} />
+                  <Text style={styles.qrLabel}>扫码签到</Text>
+                  <Text style={styles.qrCodeText}>{qrCodes.checkinContent}</Text>
+                </View>
+              </View>
+            ) : null}
+            <TouchableOpacity style={styles.qrCloseBtn} onPress={() => setQrCodes(null)}>
+              <Text style={styles.qrCloseText}>关闭</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -354,4 +472,20 @@ const styles = StyleSheet.create({
     color: '#2A2E39',
     lineHeight: 20,
   },
+  headerAction: { fontSize: 14, color: '#2E7BF6', fontWeight: '600' },
+  qrRow: { marginTop: 10, alignItems: 'flex-start' },
+  qrBtn: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 14, backgroundColor: '#EDF4FF' },
+  qrBtnText: { color: '#2E7BF6', fontSize: 13, fontWeight: '600' },
+  attachRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
+  attachImg: { width: 76, height: 76, borderRadius: 8, backgroundColor: '#EEF0F4' },
+  qrOverlay: { flex: 1, backgroundColor: 'rgba(10,14,28,0.5)', alignItems: 'center', justifyContent: 'center', padding: 20 },
+  qrModal: { width: '100%', maxWidth: 420, backgroundColor: '#FFFFFF', borderRadius: 18, padding: 18, alignItems: 'center' },
+  qrTitle: { fontSize: 18, fontWeight: '700', color: '#1E222C' },
+  qrSubtitle: { marginTop: 4, fontSize: 13, color: '#7C818D', textAlign: 'center' },
+  qrContent: { flexDirection: 'row', gap: 16, marginTop: 16 },
+  qrItem: { alignItems: 'center', width: 150 },
+  qrLabel: { marginTop: 8, fontSize: 13.5, fontWeight: '600', color: '#2A2E39' },
+  qrCodeText: { marginTop: 4, fontSize: 10, color: '#9AA0A6', textAlign: 'center' },
+  qrCloseBtn: { marginTop: 18, height: 40, width: 140, borderRadius: 20, backgroundColor: '#2E7BF6', alignItems: 'center', justifyContent: 'center' },
+  qrCloseText: { color: '#FFFFFF', fontSize: 14.5, fontWeight: '600' },
 });

@@ -20,7 +20,7 @@ import { useAuth } from '../auth/AuthContext';
 import { EyeOutlineIcon, LockOutlineIcon, UserOutlineIcon } from '../components/icons';
 import { colors } from '../theme';
 
-// SecureStore keys for the optional "记住密码" (Keystore/Keychain encrypted).
+// “记住密码”功能使用的存储键（由 Keystore/Keychain 加密保存）。
 const KEY_REMEMBER = 'ztcos.login.remember';
 const KEY_USERNAME = 'ztcos.login.username';
 const KEY_PASSWORD = 'ztcos.login.password';
@@ -38,7 +38,7 @@ export default function LoginScreen() {
   const [error, setError] = useState<string | null>(null);
   const passwordRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
-  // Restore remembered credentials on first mount.
+  // 首次挂载时回填已记住的工号和密码。
   useEffect(() => {
     let active = true;
     (async () => {
@@ -57,7 +57,7 @@ export default function LoginScreen() {
           setRemember(true);
         }
       } catch {
-        // Ignore read failures; the user can simply type credentials again.
+        // 读取失败时忽略，用户重新输入即可。
       }
     })();
     return () => {
@@ -81,7 +81,7 @@ export default function LoginScreen() {
         ]);
       }
     } catch {
-      // Remembering credentials is best-effort only.
+      // 记住密码只是尽力而为，失败不影响登录。
     }
   };
 
@@ -331,7 +331,7 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
   },
   errorText: {
-    // Absolutely positioned in the fixed gap under the inputs so showing it never shifts the form.
+    // 绝对定位在输入框下方的固定空隙中，显示错误时不会挤动其他元素。
     position: 'absolute',
     left: 26,
     right: 26,

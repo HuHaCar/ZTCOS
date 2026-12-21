@@ -56,7 +56,7 @@ export default function MainScreen() {
     return () => sub.remove();
   }, [menuOpen, tab]);
 
-  const go = (target: TabKey | 'plans' | 'checkin' | 'reminders' | 'knowledge') => {
+  const go = (target: TabKey | 'plans' | 'checkin' | 'reminders' | 'knowledge' | 'notifications') => {
     setMenuOpen(false);
     if (target === 'home' || target === 'customers' || target === 'contacts') {
       setTab(target);
@@ -70,6 +70,8 @@ export default function MainScreen() {
       push({ name: 'reminders' });
     } else if (target === 'knowledge') {
       push({ name: 'knowledge' });
+    } else if (target === 'notifications') {
+      push({ name: 'notifications' });
     }
   };
 
@@ -121,6 +123,7 @@ export default function MainScreen() {
                   { key: 'checkin', label: '拜访签到', color: '#F5B43C', Icon: PinGlyph },
                   { key: 'reminders', label: '跟进提醒', color: '#19B8F5', Icon: BellGlyph },
                   { key: 'knowledge', label: '知识库', color: '#17C7A9', Icon: BookGlyph },
+                  { key: 'notifications', label: '消息通知', color: '#F47C7C', Icon: BellGlyph },
                 ] as const
               ).map(item => (
                 <TouchableOpacity

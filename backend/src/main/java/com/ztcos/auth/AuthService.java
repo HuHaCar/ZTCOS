@@ -63,7 +63,7 @@ public class AuthService {
         return issueTokens(user);
     }
 
-    /** Validates and rotates the refresh token: the used one is revoked and a new pair is issued. */
+    /** 校验并轮换 Refresh Token：旧令牌立即作废，同时签发一对新令牌。 */
     @Transactional
     public TokenResponse refresh(String rawRefreshToken) {
         RefreshToken stored = refreshTokenRepository.findByTokenHash(sha256Hex(rawRefreshToken))
