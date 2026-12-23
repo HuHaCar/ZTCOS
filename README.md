@@ -69,7 +69,7 @@ npx expo start --web
 
 ## 生产部署（Docker + IP 访问，暂无域名/HTTPS）
 
-> 说明：当前方案使用 `http://106.53.67.252` 直连后端（明文 HTTP），适合内部测试/自用安装；正式对外建议后续配域名 + HTTPS。
+> 说明：当前方案使用 `http://106.53.67.252:801` 直连后端（明文 HTTP），适合内部测试/自用安装；正式对外建议后续配域名 + HTTPS。
 
 ### 1. 上传源码
 
@@ -88,13 +88,13 @@ docker compose --env-file .env.prod -f docker-compose.prod.yml logs -f backend
 ```
 
 - 云服务器安全组/防火墙放行 **80** 端口（若云厂商限制 IP 访问 80，可把 `.env.prod` 的 `BACKEND_PORT` 改为 `8080`，并放行 8080；同时把前端 `.env.production` 地址改为 `http://106.53.67.252:8080` 后重新打包）。
-- 验证后端：浏览器或 `curl http://106.53.67.252/api/auth/public-key` 能返回 JSON。
+- 验证后端：浏览器或 `curl http://106.53.67.252:801/api/auth/public-key` 能返回 JSON。
 - MySQL 数据卷 `ztcos-prod-mysql-data`，上传文件在宿主机 `/data/ztcos/uploads`；定期备份两者。
 - 首次启动 Flyway 自动建表并写入种子数据（账号仍为 `admin/admin123`、`test/10086Cc`、`zt22957/10086Cc`，公网 IP 建议尽快改强密码）。
 
 ### 3. 打包安卓 Release 安装包
 
-`mobile/.env.production` 已写入 `EXPO_PUBLIC_API_BASE_URL=http://106.53.67.252`；Release 包默认接口地址也是 `http://106.53.67.252`；本地 `withNdkVersion` 插件已为主 Manifest 打开 `usesCleartextTraffic`，Release 包可以直接访问 HTTP 接口。
+`mobile/.env.production` 已写入 `EXPO_PUBLIC_API_BASE_URL=http://106.53.67.252:801`；Release 包默认接口地址也是 `http://106.53.67.252:801`；本地 `withNdkVersion` 插件已为主 Manifest 打开 `usesCleartextTraffic`，Release 包可以直接访问 HTTP 接口。
 
 ```bat
 cd /d F:\codes\ZTCOS\mobile

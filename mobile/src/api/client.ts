@@ -75,6 +75,14 @@ function parseResponseFromText<T>(res: Response, text: string): T {
       err?.message || `请求失败（${res.status}）`,
     );
   }
+  // 返回 200 但不是 JSON（常见于接口地址/端口写错，打到了 nginx 或其它网站），给出明确提示。
+  if (body === null) {
+    throw new ApiError(
+      res.status,
+      'INVALID_RESPONSE',
+      '服务器返回的非 JSON 数据，请检查接口地址和端口是否正确',
+    );
+  }
   return body as T;
 }
 
